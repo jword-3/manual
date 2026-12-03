@@ -972,7 +972,15 @@ var TERMS_RAW=[
   "rec|인수인계|handover|근무 교대 때 환자 상태와 해야 할 일을 전달하는 것",
   "rec|전원 · 전과|transfer|다른 병원으로 옮기는 것은 전원, 병원 안에서 다른 과로 옮기는 것은 전과",
   "rec|노인장기요양보험|long-term care insurance|일상생활이 어려운 노인에게 요양 서비스를 지원하는 보험",
-  "rec|외래 · 입원|outpatient, inpatient|외래는 집에서 오가며 진료, 입원은 병원에 머물며 치료"
+  "rec|외래 · 입원|outpatient, inpatient|외래는 집에서 오가며 진료, 입원은 병원에 머물며 치료",
+  "obs|명료|alert|의식이 또렷하게 깨어 있고 질문에 맞게 답하는 상태",
+  "obs|기면|drowsy, lethargy|자꾸 졸고 부르면 깨어나지만 다시 잠드는 상태",
+  "obs|혼미|stupor|강한 자극을 줘야 겨우 반응하는 상태",
+  "obs|반혼수|semicoma|통증 같은 강한 자극에만 반응하는 상태",
+  "obs|혼수|coma|어떤 자극에도 반응이 없는 상태. 즉시 알림",
+  "obs|NRS (통증 숫자평가척도)|numeric rating scale|통증을 0점(없음)부터 10점(가장 심함)까지 숫자로 말하게 하는 방법",
+  "rec|I/O (섭취량·배설량)|intake and output|들어간 양(물, 식사, 수액)과 나온 양(소변, 대변, 구토, 배액)을 기록하는 것",
+  "rec|V/S 기록|vital signs charting|체온, 맥박, 호흡, 혈압, 산소포화도를 정해진 양식에 시각과 함께 적는 것"
   ];
 var CATS=[["all","전체"],["star","★ 별표"],["my","내 용어"],["dir","방향·자세"],["obs","관찰·증상"],["rx","처방 약어"],["care","간호·처치"],["rec","병원·기록"],["eq","도구·물품·시설"],["dis","질환"],["test","검사"],["ana","해부"]];
 var CATNAME={dir:"방향·자세",obs:"관찰·증상",rx:"처방 약어",care:"간호·처치",rec:"병원·기록",eq:"도구·물품·시설",dis:"질환",test:"검사",ana:"해부"};
@@ -1373,6 +1381,7 @@ function openTerm(id){
 function cardPool(){
   var p;
   if(cDeck==="core")p=DECK.map(function(x,i){return {id:"core:"+i,f:x[0],b:x[1]}});
+  else if(cDeck==="abbr")p=ABBR.map(function(x,i){return {id:"abbr:"+i,f:x[0],b:x[1]+"\n"+x[2]}});
   else{
     var ts=allTerms();if(cDeck==="star")ts=ts.filter(function(t){return star[t.key]});
     p=ts.map(function(t){return {id:"term:"+t.key,f:t.ko,b:(t.en?t.en+"\n":"")+t.ds}});
@@ -1382,7 +1391,7 @@ function cardPool(){
   return p;
 }
 function renderCards(){
-  var decks=[["core","핵심 수치·순서"],["all","용어 전체"],["star","★ 별표"]];
+  var decks=[["core","핵심 수치·순서"],["abbr","현장 약자"],["all","용어 전체"],["star","★ 별표"]];
   $("#c-decks").innerHTML=decks.map(function(d){return '<button class="chip'+(d[0]===cDeck?" on":"")+'" data-act="c-deck" data-v="'+d[0]+'">'+d[1]+'</button>'}).join("")+'<button class="chip'+(cOnly?" on":"")+'" data-act="c-only">모르는 것만</button><button class="chip" data-act="c-shuffle">섞기</button>';
   var pool=cardPool(),box=$("#c-box");
   if(!pool.length){box.innerHTML='<p class="empty">'+(cOnly?"모르는 카드가 없어요. 대단해요 🎉":cDeck==="star"?"별표한 용어가 아직 없어요.":"카드가 없어요.")+'</p>';return}
@@ -1393,9 +1402,119 @@ function renderCards(){
 function cMove(d){var n=cardPool().length;if(!n)return;cIdx=(cIdx+d+n)%n;cFlip=false;renderCards()}
 
 /* ===== 업무 ===== */
+var VREF={
+  rows:[["체온","BT","36~37.5℃ (부위·병원마다 다름)"],["맥박","P · PR","60~100회/분"],["호흡","R · RR","12~20회/분"],["혈압","BP","120/80 미만 (수축기 90~120, 이완기 60~80)"],["산소포화도","SpO2","95% 이상"],["혈당","BST","공복 100 미만 mg/dL (99 이하)"]],
+  note:"성인 참고 기준이에요. 소아·노인·만성질환 환자는 목표가 달라요. 병원·교재 기준이 먼저예요.",
+  rec:"V/S  BP 120/80 · P 76 · R 18 · BT 36.7 · SpO2 98%",
+  recnote:"순서와 단위 표기는 병원마다 달라요. 병동 기록지 양식을 따라 적어요.",
+  loc:[["명료","Alert","깨어 있고 질문에 맞게 답함"],["기면","Drowsy","자꾸 졸고 부르면 깨어남"],["혼미","Stupor","강한 자극에만 반응"],["반혼수","Semicoma","통증에만 반응"],["혼수","Coma","자극에 반응 없음"]],
+  locnote:"병원에 따라 AVPU(A·V·P·U)로 적기도 해요. 이상하면 바로 알려요.",
+  nrs:[["0","통증 없음"],["1~3","경미"],["4~6","중등도"],["7~10","심한 통증"]],
+  tips:["커프가 느슨하거나 팔이 심장보다 아래에 있으면 혈압이 높게 나와요.","측정 전 5분 안정. 말하거나 다리를 꼬면 오차가 나요.","호흡은 환자가 모르게, 맥박 재던 손을 그대로 두고 세요.","매니큐어나 차가운 손은 산소포화도가 낮게 나올 수 있어요.","이상한 수치는 혼자 판단하지 말고 다시 재거나 간호사에게 보고해요."],
+  abbr:[["V/S","활력징후"],["BP","혈압"],["P · PR","맥박"],["R · RR","호흡"],["BT","체온"],["SpO2","산소포화도"],["BST","혈당 검사"],["I/O","섭취량·배설량"],["NRS","통증 점수"],["LOC","의식수준"],["TPR","체온·맥박·호흡"]]
+};
+var ABBR=[["V/S","활력징후","vital signs"],
+  ["BP","혈압","blood pressure"],
+  ["SBP · DBP","수축기 혈압 · 이완기 혈압","systolic · diastolic BP"],
+  ["P · PR","맥박","pulse rate"],
+  ["R · RR","호흡 (호흡수)","respiratory rate"],
+  ["BT","체온","body temperature"],
+  ["TPR","체온 · 맥박 · 호흡","temperature, pulse, respiration"],
+  ["SpO2","산소포화도 ('새츄')","oxygen saturation"],
+  ["BST","혈당 검사","blood sugar test"],
+  ["FBS","공복 혈당","fasting blood sugar"],
+  ["PP2","식후 2시간 혈당","2-hour postprandial glucose"],
+  ["I/O","섭취량 · 배설량","intake and output"],
+  ["NRS","통증 숫자평가척도 (0~10점)","numeric rating scale"],
+  ["LOC","의식수준","level of consciousness"],
+  ["AVPU","의식 간이평가 (깸·목소리·통증·무반응)","alert, voice, pain, unresponsive"],
+  ["GCS","글래스고 혼수척도","Glasgow Coma Scale"],
+  ["BMI","체질량지수","body mass index"],
+  ["PO","경구 (먹는 약)","per os"],
+  ["IV","정맥주사","intravenous"],
+  ["IM","근육주사","intramuscular"],
+  ["SC · SQ","피하주사","subcutaneous"],
+  ["ID","피내주사","intradermal"],
+  ["qd","하루 1회","once daily"],
+  ["bid","하루 2회","twice daily"],
+  ["tid","하루 3회","three times daily"],
+  ["qid","하루 4회","four times daily"],
+  ["hs","취침 전","hour of sleep"],
+  ["ac","식전","ante cibum"],
+  ["pc","식후","post cibum"],
+  ["PRN","필요할 때","pro re nata"],
+  ["STAT","즉시","statim"],
+  ["NPO","금식","nil per os"],
+  ["DC","중단 (병원에 따라 퇴원 뜻으로도 씀)","discontinue"],
+  ["Rx","처방","prescription"],
+  ["IVF","수액","intravenous fluid"],
+  ["NS","생리식염수","normal saline"],
+  ["Adm","입원","admission"],
+  ["D/C","퇴원","discharge"],
+  ["OPD","외래","outpatient department"],
+  ["ER","응급실","emergency room"],
+  ["ICU","중환자실","intensive care unit"],
+  ["OR","수술실","operating room"],
+  ["Pre-op · Post-op","수술 전 · 수술 후","pre-operative, post-operative"],
+  ["C/C","주호소 (환자가 말하는 가장 불편한 것)","chief complaint"],
+  ["Dx","진단","diagnosis"],
+  ["Hx","병력","history"],
+  ["Sx","증상","symptom"],
+  ["Tx","치료","treatment"],
+  ["Fx","골절","fracture"],
+  ["N/V","오심 · 구토 (메스꺼움 · 구토)","nausea, vomiting"],
+  ["SOB","숨참 (호흡곤란)","shortness of breath"],
+  ["CPR","심폐소생술","cardiopulmonary resuscitation"],
+  ["BLS","기본인명구조술","basic life support"],
+  ["AED","자동심장충격기","automated external defibrillator"],
+  ["L-tube","비위관 (코로 위까지 넣은 관)","Levin tube"],
+  ["Foley","유치도뇨관 (소변줄)","Foley catheter"],
+  ["O2","산소","oxygen"],
+  ["RA","실내공기 (산소 없이)","room air"],
+  ["ROM","관절가동범위","range of motion"],
+  ["ADL","일상생활 동작","activities of daily living"],
+  ["DNR","심폐소생술 시행 안 함","do not resuscitate"],
+  ["CBC","일반혈액검사","complete blood count"],
+  ["EKG · ECG","심전도","electrocardiogram"],
+  ["CXR","흉부 X선","chest X-ray"],
+  ["CT","컴퓨터단층촬영","computed tomography"],
+  ["MRI","자기공명영상","magnetic resonance imaging"],
+  ["U/A","소변검사","urinalysis"],
+  ["ABGA","동맥혈가스분석","arterial blood gas analysis"],
+  ["CRP","염증 수치 (C-반응단백)","C-reactive protein"],
+  ["AST · ALT","간 수치","aspartate / alanine aminotransferase"],
+  ["BUN · Cr","신장 수치 (요소질소·크레아티닌)","blood urea nitrogen, creatinine"],
+  ["Hb","혈색소","hemoglobin"],
+  ["WBC","백혈구","white blood cell"],
+  ["HH","손위생","hand hygiene"],
+  ["PPE","개인보호구","personal protective equipment"],
+  ["MRSA","메티실린 내성 황색포도알균","methicillin-resistant Staphylococcus aureus"],
+  ["VRE","반코마이신 내성 장알균","vancomycin-resistant enterococci"],
+  ["CRE","카바페넴 내성 장내세균","carbapenem-resistant Enterobacterales"],
+  ["HTN","고혈압","hypertension"],
+  ["DM","당뇨병","diabetes mellitus"],
+  ["CVA","뇌졸중","cerebrovascular accident"],
+  ["MI","심근경색","myocardial infarction"],
+  ["CHF","울혈성 심부전","congestive heart failure"],
+  ["COPD","만성폐쇄성폐질환","chronic obstructive pulmonary disease"],
+  ["UTI","요로감염","urinary tract infection"],
+  ["GERD","위식도역류질환","gastroesophageal reflux disease"],
+  ["CKD","만성콩팥병","chronic kidney disease"]];
+/* ===== 활력징후 한눈에 ===== */
+function refHtml(){
+  var R=VREF,h='<details class="tk"><summary><b>활력징후 한눈에 보기</b><span class="pill n">기준 · 약자</span></summary><div class="tkb">';
+  h+='<h4>기준 (성인 참고)</h4>'+R.rows.map(function(r){return '<div class="std"><b>'+esc(r[0])+' <i style="font-style:normal;color:var(--ac);font-size:.78rem;margin-left:4px">'+esc(r[1])+'</i></b><span>'+esc(r[2])+'</span></div>'}).join("")+'<p class="sub small" style="margin:6px 2px 0">'+esc(R.note)+'</p>';
+  h+='<h4>현장 기록 예</h4><div class="say">'+esc(R.rec)+'</div><p class="sub small" style="margin:6px 2px 0">'+esc(R.recnote)+'</p>';
+  h+='<h4>의식 단계</h4>'+R.loc.map(function(r){return '<div class="std"><b>'+esc(r[0])+' <i style="font-style:normal;color:var(--ac);font-size:.78rem;margin-left:4px">'+esc(r[1])+'</i></b><span>'+esc(r[2])+'</span></div>'}).join("")+'<p class="sub small" style="margin:6px 2px 0">'+esc(R.locnote)+'</p>';
+  h+='<h4>통증 점수 (NRS 0~10)</h4>'+R.nrs.map(function(r){return '<div class="std"><b>'+esc(r[0])+'점</b><span>'+esc(r[1])+'</span></div>'}).join("");
+  h+='<h4>측정 실수 줄이기</h4><ul>'+R.tips.map(function(t){return "<li>"+esc(t)+"</li>"}).join("")+'</ul>';
+  h+='<h4>현장 약자</h4><div class="jar">'+R.abbr.map(function(a){return '<span class="pill"><b>'+esc(a[0])+'</b>&nbsp;'+esc(a[1])+'</span>'}).join("")+'</div>';
+  return h+'</div></details>';
+}
 function renderTasks(){
   var h='<header class="top"><div><p class="eyebrow">현장 가이드</p><h1>업무 <span class="em">🩺</span></h1></div></header><p class="sub" style="margin:-6px 2px 4px">병원 지침과 담당 선생님 설명이 항상 먼저예요.</p>';
   var used={};
+  h+=refHtml();
   TGROUPS.forEach(function(g){
     h+='<p class="gh">'+esc(g[0])+'</p>';
     g[1].forEach(function(name){
